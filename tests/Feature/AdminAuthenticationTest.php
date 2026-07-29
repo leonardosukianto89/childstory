@@ -45,4 +45,17 @@ class AdminAuthenticationTest extends TestCase
             ->get('/dashboard')
             ->assertForbidden();
     }
+
+    public function test_authenticated_user_is_redirected_to_dashboard_from_public_entry_points(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->get('/')
+            ->assertRedirect(route('dashboard'));
+
+        $this->actingAs($admin)
+            ->get('/login')
+            ->assertRedirect(route('dashboard'));
+    }
 }
