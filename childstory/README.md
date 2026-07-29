@@ -1,16 +1,59 @@
-# childstory
+# ChildStory Flutter
 
-A new Flutter project.
+Aplikasi client Flutter untuk membaca cerita.
 
-## Getting Started
+## Struktur dan runtime
 
-This project is a starting point for a Flutter application.
+- `lib/main.dart`: entry point aplikasi.
+- `test/`: unit/widget test.
+- `android/`, `ios/`, `web/`, `windows/`, `linux/`, `macos/`: target platform.
+- `pubspec.yaml`: dependency; project mensyaratkan Dart `^3.9.0`.
 
-A few resources to get you started if this is your first Flutter project:
+Gunakan versi Flutter yang menyertakan Dart 3.9 dan verifikasi dengan
+`flutter --version`.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## API base URL
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Salin `.env.example` untuk referensi konfigurasi tanpa secret. Nilai runtime
+diberikan melalui Dart define:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+```
+
+Kode membacanya dengan:
+
+```dart
+const apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://10.0.2.2:8000/api',
+);
+```
+
+Gunakan `10.0.2.2` untuk Android Emulator, `127.0.0.1` untuk iOS Simulator,
+atau IP LAN komputer untuk perangkat fisik. Konfigurasi ini bukan tempat untuk
+menyimpan secret karena nilai Dart define dapat diekstrak dari aplikasi.
+
+## Menjalankan
+
+```bash
+flutter pub get
+flutter devices
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+```
+
+## Format, lint, test, dan build
+
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+flutter test --coverage
+flutter build apk
+flutter build appbundle
+flutter build web
+```
+
+Untuk target lain gunakan `flutter build windows`, `linux`, `macos`, atau
+`ios` pada OS dan toolchain yang mendukungnya. Folder `build/`, `.dart_tool/`,
+coverage, IDE metadata, dan file `.env` aktual tidak boleh di-commit.

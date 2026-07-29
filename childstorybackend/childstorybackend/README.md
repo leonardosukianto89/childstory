@@ -1,66 +1,112 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ChildStory Backend
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend API dan web admin berbasis Laravel 10.
 
-## About Laravel
+## Struktur dan runtime
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- `app/`: controller, model, middleware, dan domain code.
+- `routes/`: route HTTP.
+- `database/migrations/`: perubahan skema.
+- `database/seeders/`: data bootstrap.
+- `resources/views/`: Blade admin.
+- `storage/app/public/`: file upload pada disk `public`.
+- `tests/`: test PHPUnit.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Runtime: PHP `^8.1`, Composer 2, Laravel `^10.10`, serta Node.js/npm untuk
+asset frontend.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Instalasi dan database
 
-## Learning Laravel
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+npm install
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Default contoh environment menggunakan MySQL database `childstory`. Sesuaikan
+`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD`.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Untuk SQLite, buat `database/database.sqlite`, lalu atur:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```dotenv
+DB_CONNECTION=sqlite
+DB_DATABASE=C:/path/absolut/database/database.sqlite
+```
 
-## Laravel Sponsors
+File `.env` dan database lokal tidak boleh di-commit.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Migration, seeding, dan admin bootstrap
 
-### Premium Partners
+```bash
+php artisan migrate
+php artisan db:seed
+# atau untuk database development yang boleh dihapus:
+php artisan migrate:fresh --seed
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+`AdminUserSeeder` membuat/memperbarui akun admin. Development memiliki fallback
+lokal, tetapi sebaiknya override melalui `ADMIN_BOOTSTRAP_EMAIL` dan
+`ADMIN_BOOTSTRAP_PASSWORD` di `.env`. Production tidak memiliki fallback:
+keduanya wajib berasal dari deployment environment/secret manager.
 
-## Contributing
+Jangan simpan password plaintext di source, log, response, view, atau database.
+Ganti password melalui UI jika alurnya tersedia, atau secara lokal:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan tinker
+```
 
-## Code of Conduct
+```php
+$user = App\Models\User::where('email', 'admin@example.test')->firstOrFail();
+$user->password = Illuminate\Support\Facades\Hash::make('password-baru-kuat');
+$user->save();
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Public storage
 
-## Security Vulnerabilities
+Set `FILESYSTEM_DISK=public`. File disimpan di `storage/app/public` dan
+ditayangkan melalui URL `${APP_URL}/storage/...`. Buat symbolic link setelah
+setup/deploy:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan storage:link
+```
 
-## License
+Upload runtime dan symlink `public/storage` tidak boleh masuk Git.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Menjalankan
+
+```bash
+php artisan migrate --seed
+php artisan storage:link
+php artisan serve
+```
+
+Di terminal lain:
+
+```bash
+npm run dev
+```
+
+Default server tersedia di `http://127.0.0.1:8000`.
+
+## Lint, test, dan build
+
+```bash
+composer validate --strict
+./vendor/bin/pint --test
+php artisan test
+php artisan route:list
+npm ci
+npm run build
+```
+
+Gunakan `vendor/bin/pint --test` pada Windows PowerShell bila bentuk `./...`
+tidak dikenali.
+
+## API cerita
+
+Kontrak daftar/detail, aturan `position ASC, id ASC`, dan mekanisme versioning
+offline didokumentasikan di README root. Endpoint cerita tersebut belum
+diimplementasikan pada skeleton saat dokumentasi ini ditulis.

@@ -1,93 +1,192 @@
-# childstory
+# ChildStory
 
+Monorepo ChildStory terdiri dari aplikasi pembaca Flutter dan backend/admin
+Laravel.
 
+## Struktur
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```text
+.
+├── childstory/                         # aplikasi Flutter
+│   ├── lib/                            # source Dart (entry point: main.dart)
+│   ├── test/                           # widget/unit test
+│   ├── android, ios, web, ...          # target platform
+│   └── pubspec.yaml                    # dependency dan constraint Dart
+└── childstorybackend/childstorybackend/ # Laravel API dan web admin
+    ├── app/                            # model, controller, middleware
+    ├── database/                       # migration, factory, seeder
+    ├── resources/                      # Blade dan frontend assets
+    ├── routes/                         # route web/API
+    ├── storage/app/public/             # upload pada disk public
+    └── tests/                          # test PHPUnit
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/sukisuki89/childstory.git
-git branch -M main
-git push -uf origin main
+
+## Runtime
+
+- Flutter dengan Dart `^3.9.0` (gunakan rilis Flutter yang menyediakan Dart
+  3.9).
+- PHP `^8.1`, Composer 2, Laravel `^10.10`.
+- Node.js/npm diperlukan untuk asset frontend Laravel.
+- MySQL direkomendasikan; SQLite dapat digunakan untuk development/test lokal.
+
+Lihat versi efektif dengan `flutter --version`, `dart --version`,
+`php --version`, `composer --version`, dan `node --version`.
+
+## Mulai cepat
+
+Backend:
+
+```bash
+cd childstorybackend/childstorybackend
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan storage:link
+npm install
+php artisan serve
 ```
 
-## Integrate with your tools
+Sesuaikan kredensial `DB_*` di `.env`. Untuk SQLite, buat
+`database/database.sqlite`, kemudian gunakan `DB_CONNECTION=sqlite` dan
+`DB_DATABASE` berupa path absolut file tersebut. Upload publik disimpan melalui
+disk `public` di `storage/app/public`; `storage:link` membuat
+`public/storage`.
 
-* [Set up project integrations](https://gitlab.com/sukisuki89/childstory/-/settings/integrations)
+Flutter:
 
-## Collaborate with your team
+```bash
+cd childstory
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Android Emulator mengakses host melalui `10.0.2.2`; iOS Simulator biasanya
+melalui `127.0.0.1`. Pada perangkat fisik, gunakan IP LAN komputer. Jangan
+akhiri base URL dengan `/` bila client menggabungkan path sendiri.
 
-## Test and Deploy
+## Migration, seeding, dan admin
 
-Use the built-in continuous integration in GitLab.
+```bash
+php artisan migrate
+php artisan db:seed
+# reset development database:
+php artisan migrate:fresh --seed
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+`AdminUserSeeder` membuat atau memperbarui administrator. Untuk development,
+nilai dapat dioverride melalui `ADMIN_BOOTSTRAP_EMAIL` dan
+`ADMIN_BOOTSTRAP_PASSWORD`. Production wajib menyediakan keduanya melalui
+secret manager/environment sebelum seeding; jangan commit password.
 
-***
+Setelah login, ganti password melalui alur perubahan password aplikasi jika
+tersedia. Alternatif lokal melalui Tinker:
 
-# Editing this README
+```bash
+php artisan tinker
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```php
+$user = App\Models\User::where('email', 'admin@example.test')->firstOrFail();
+$user->password = Illuminate\Support\Facades\Hash::make('password-baru-kuat');
+$user->save();
+```
 
-## Suggestions for a good README
+## Kontrak API cerita (target)
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Endpoint cerita belum tersedia pada skeleton saat dokumentasi ini ditulis.
+Implementasinya harus mengikuti kontrak versioned berikut.
 
-## Name
-Choose a self-explaining name for your project.
+`GET /api/v1/stories` mengembalikan daftar/pagination:
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "title": "Judul",
+      "cover_url": "http://localhost:8000/storage/stories/12/cover.jpg",
+      "version": 4,
+      "updated_at": "2026-07-29T08:00:00Z"
+    }
+  ],
+  "meta": {
+    "next_cursor": "opaque-cursor-or-null",
+    "catalog_version": 31
+  },
+  "deleted": [{"id": 9, "deleted_version": 30}]
+}
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+`GET /api/v1/stories/{id}` mengembalikan detail:
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```json
+{
+  "data": {
+    "id": 12,
+    "title": "Judul",
+    "description": "Ringkasan",
+    "version": 4,
+    "updated_at": "2026-07-29T08:00:00Z",
+    "images": [
+      {"id": 101, "position": 1, "url": "http://localhost:8000/storage/stories/12/01.jpg"}
+    ]
+  }
+}
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Gambar selalu diurutkan berdasarkan `position ASC`, lalu `id ASC` sebagai
+tie-breaker. Backend harus menolak atau menormalisasi posisi duplikat agar
+urutan tetap deterministik.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Untuk sinkronisasi offline, `version` cerita bertambah setiap kali cerita atau
+gambarnya berubah. `catalog_version` bertambah pada create/update/delete dan
+menjadi cursor sinkronisasi global. Client menyimpan kedua versi, mengunduh
+detail hanya jika versi server lebih baru, serta memproses tombstone `deleted`.
+Cursor kedaluwarsa atau perubahan skema harus menghasilkan sinyal full resync.
+Perubahan kontrak yang breaking menggunakan prefix baru, misalnya `/api/v2`.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Pemeriksaan
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Flutter:
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+flutter build apk
+flutter build appbundle
+flutter build web
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Laravel:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+composer validate --strict
+./vendor/bin/pint --test
+php artisan test
+php artisan route:list
+npm ci
+npm run build
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Build iOS/macOS memerlukan macOS dan Xcode; build desktop lain memerlukan
+toolchain platform terkait.
 
-## License
-For open source projects, say how it is licensed.
+## Workflow Git
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Gunakan branch valid dan konsisten, misalnya `main-development`. Buat checkpoint
+kecil setelah pemeriksaan yang relevan lulus dan push checkpoint ke branch
+development, bukan langsung ke `main`.
+
+```bash
+git switch -c main-development
+git add <file-terkait>
+git commit -m "docs: document local setup"
+git push -u origin main-development
+```
+
+Setelah seluruh lint/test/build lulus, buka merge request/pull request dari
+`main-development` ke `main`, lakukan review, lalu integrasikan. Secret, `.env`
+aktual, database lokal, upload runtime, dependency, log/cache, coverage, dan
+artefak build tidak boleh masuk Git.
