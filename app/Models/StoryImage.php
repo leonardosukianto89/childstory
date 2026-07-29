@@ -35,6 +35,10 @@ class StoryImage extends Model
 
     public function getUrlAttribute(): string
     {
+        if ($this->disk === 'public_uploads') {
+            return asset($this->path);
+        }
+
         return Storage::disk($this->disk)->url($this->path);
     }
 }

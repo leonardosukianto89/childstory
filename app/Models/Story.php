@@ -74,8 +74,14 @@ class Story extends Model
 
     public function getCoverUrlAttribute(): ?string
     {
-        return $this->cover_path
-            ? Storage::disk($this->cover_disk)->url($this->cover_path)
-            : null;
+        if (! $this->cover_path) {
+            return null;
+        }
+
+        if ($this->cover_disk === 'public_uploads') {
+            return asset($this->cover_path);
+        }
+
+        return Storage::disk($this->cover_disk)->url($this->cover_path);
     }
 }

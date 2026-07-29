@@ -39,6 +39,7 @@ class PublicStoryApiTest extends TestCase
         $story = Story::query()->create([
             'title' => 'A Story',
             'slug' => 'a-story',
+            'cover_disk' => 'public_uploads',
             'cover_path' => 'covers/a.jpg',
             'is_published' => true,
             'published_at' => now(),
@@ -46,7 +47,7 @@ class PublicStoryApiTest extends TestCase
 
         foreach ([2 => 'second.jpg', 1 => 'first.jpg'] as $position => $path) {
             $story->images()->create([
-                'disk' => 'public',
+                'disk' => 'public_uploads',
                 'path' => $path,
                 'position' => $position,
                 'size' => 10,
@@ -58,8 +59,8 @@ class PublicStoryApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.images.0.position', 1)
             ->assertJsonPath('data.images.1.position', 2)
-            ->assertJsonPath('data.cover_url', Storage::disk('public')->url('covers/a.jpg'))
-            ->assertJsonPath('data.images.0.url', Storage::disk('public')->url('first.jpg'));
+            ->assertJsonPath('data.cover_url', asset('covers/a.jpg'))
+            ->assertJsonPath('data.images.0.url', asset('first.jpg'));
     }
 
     public function test_draft_detail_is_not_found(): void

@@ -42,7 +42,7 @@ class StoryImageServiceTest extends TestCase
 
     public function test_add_reorder_remove_normalizes_positions_and_bumps_version(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_uploads');
         $story = Story::query()->create(['title' => 'Story', 'slug' => 'story']);
         $service = new StoryImageService;
         $images = $service->add($story, [
@@ -56,12 +56,12 @@ class StoryImageServiceTest extends TestCase
         $service->remove($images[1]);
         $this->assertSame([1], $story->images()->pluck('position')->all());
         $this->assertSame(4, $story->fresh()->version);
-        Storage::disk('public')->assertMissing($images[1]->path);
+        Storage::disk('public_uploads')->assertMissing($images[1]->path);
     }
 
     public function test_failed_database_transaction_removes_stored_file(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_uploads');
         $story = Story::query()->create(['title' => 'Story', 'slug' => 'story']);
         $service = new StoryImageService;
 
@@ -73,7 +73,7 @@ class StoryImageServiceTest extends TestCase
             $this->fail('Expected upload failure.');
         } catch (\Throwable) {
             $this->assertDatabaseCount('story_images', 0);
-            $this->assertSame([], Storage::disk('public')->allFiles());
+            $this->assertSame([], Storage::disk('public_uploads')->allFiles());
         }
     }
 }

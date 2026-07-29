@@ -15,7 +15,7 @@ use Throwable;
 class StoryImageService
 {
     public function __construct(
-        private readonly string $disk = 'public',
+        private readonly string $disk = 'public_uploads',
         private readonly string $directory = 'stories',
     ) {
     }

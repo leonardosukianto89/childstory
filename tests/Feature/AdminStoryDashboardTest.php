@@ -22,7 +22,7 @@ class AdminStoryDashboardTest extends TestCase
 
     public function test_admin_can_create_update_publish_and_delete_story_with_mass_upload_order(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_uploads');
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin);
 
@@ -39,6 +39,7 @@ class AdminStoryDashboardTest extends TestCase
 
         $story = Story::with('images')->firstOrFail();
         $this->assertCount(2, $story->images);
+        $this->assertSame(['public_uploads', 'public_uploads'], $story->images->pluck('disk')->all());
         $this->assertStringContainsString($second, $story->images[0]->path);
         $this->assertStringContainsString($first, $story->images[1]->path);
 
@@ -74,11 +75,11 @@ class AdminStoryDashboardTest extends TestCase
 
     public function test_edit_form_shows_existing_story_image_preview(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_uploads');
         $admin = User::factory()->create(['is_admin' => true]);
         $story = Story::create(['title' => 'Preview Story']);
         $image = $story->images()->create([
-            'disk' => 'public',
+            'disk' => 'public_uploads',
             'path' => 'stories/1/page.jpg',
             'position' => 1,
         ]);

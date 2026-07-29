@@ -14,6 +14,8 @@ use Illuminate\View\View;
 
 class StoryController extends Controller
 {
+    private const UPLOAD_DISK = 'public_uploads';
+
     public function index(): View
     {
         return view('dashboard', [
@@ -35,12 +37,12 @@ class StoryController extends Controller
     {
         $request->validate(['image' => ['required', 'image', 'max:10240']]);
         $token = (string) Str::uuid();
-        $path = $request->file('image')->storeAs('story-temp/'.$request->session()->getId(), $token.'.'.$request->file('image')->extension(), 'public');
+        $path = $request->file('image')->storeAs('story-temp/'.$request->session()->getId(), $token.'.'.$request->file('image')->extension(), self::UPLOAD_DISK);
         $uploads = $request->session()->get('story_uploads', []);
         $uploads[$token] = $path;
         $request->session()->put('story_uploads', $uploads);
 
-        return response()->json(['token' => $token, 'url' => Storage::disk('public')->url($path)]);
+        return response()->json(['token' => $token, 'url' => asset($path)]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -62,19 +64,23 @@ class StoryController extends Controller
         DB::transaction(function () use ($request, $story, $data, &$deleteAfterCommit) {
             $story->update($data);
             $kept = collect($data['image_order'])->filter(fn ($item) => str_starts_with($item, 'old:'))->map(fn ($item) => (int) substr($item, 4));
-            $deleteAfterCommit = $story->images()->whereNotIn('id', $kept)->pluck('path')->all();
+            $deleteAfterCommit = $story->images()->whereNotIn('id', $kept)->get(['disk', 'path'])->all();
             $this->syncImages($request, $story, $data['image_order']);
         });
-        Storage::disk('public')->delete($deleteAfterCommit);
+        foreach ($deleteAfterCommit as $image) {
+            Storage::disk($image->disk)->delete($image->path);
+        }
 
         return back()->with('status', 'Cerita berhasil diperbarui.');
     }
 
     public function destroy(Story $story): RedirectResponse
     {
-        $paths = $story->images()->pluck('path')->all();
+        $images = $story->images()->get(['disk', 'path'])->all();
         DB::transaction(fn () => $story->delete());
-        Storage::disk('public')->delete($paths);
+        foreach ($images as $image) {
+            Storage::disk($image->disk)->delete($image->path);
+        }
 
         return redirect()->route('dashboard')->with('status', 'Cerita berhasil dihapus.');
     }
@@ -118,8 +124,12 @@ class StoryController extends Controller
             }
             $source = $uploads[$token];
             $target = 'stories/'.$story->id.'/'.basename($source);
-            Storage::disk('public')->move($source, $target);
-            $story->images()->create(['path' => $target, 'position' => $position + 100000]);
+            Storage::disk(self::UPLOAD_DISK)->move($source, $target);
+            $story->images()->create([
+                'disk' => self::UPLOAD_DISK,
+                'path' => $target,
+                'position' => $position + 100000,
+            ]);
             unset($uploads[$token]);
         }
         foreach ($order as $position => $item) {
