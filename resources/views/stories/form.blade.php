@@ -12,7 +12,7 @@
 <body>
 <main class="wrap">
     <div class="topbar">
-        <a class="back" href="{{ route('dashboard') }}">&larr; Kembali ke dashboard</a>
+        <a class="back" href="{{ route('dashboard', [], false) }}">&larr; Kembali ke dashboard</a>
     </div>
 
     <section class="panel">
@@ -38,7 +38,7 @@
                     </div>
                 @endif
 
-                <form id="story-form" method="post" action="{{ $story->exists ? route('stories.update', $story) : route('stories.store') }}">
+                <form id="story-form" method="post" action="{{ $story->exists ? route('stories.update', $story, false) : route('stories.store', [], false) }}">
                     @csrf
                     @if($story->exists)
                         @method('PUT')
@@ -100,6 +100,7 @@
 
 <script>
 const drop=document.querySelector('#drop'),input=document.querySelector('#files'),list=document.querySelector('#list'),order=document.querySelector('#order'),save=document.querySelector('#save'),counter=document.querySelector('#counter'),empty=document.querySelector('#empty');
+const uploadUrl=@json(route('stories.upload', [], false));
 const csrf=document.querySelector('input[name=_token]').value;
 function sync(){
     order.innerHTML='';
@@ -147,7 +148,7 @@ function upload(files){files.forEach(file=>{
     const fd=new FormData();
     fd.append('image',file);
     const xhr=new XMLHttpRequest();
-    xhr.open('POST','{{ route('stories.upload') }}');
+    xhr.open('POST',uploadUrl);
     xhr.setRequestHeader('X-CSRF-TOKEN',csrf);
     xhr.upload.onprogress=e=>{if(e.lengthComputable)el.querySelector('.bar').style.width=`${e.loaded/e.total*100}%`};
     xhr.onload=()=>{

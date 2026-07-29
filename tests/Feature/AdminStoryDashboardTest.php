@@ -73,6 +73,40 @@ class AdminStoryDashboardTest extends TestCase
         ])->assertSessionHasErrors('image_order');
     }
 
+    public function test_new_upload_can_be_saved_when_session_upload_map_is_missing(): void
+    {
+        Storage::fake('public_uploads');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+
+        $token = $this->post(route('stories.upload'), [
+            'image' => UploadedFile::fake()->image('page.jpg'),
+        ])->assertOk()->json('token');
+
+        $this->withSession(['story_uploads' => []])
+            ->post(route('stories.store'), [
+                'title' => 'Fallback Upload',
+                'image_order' => ["new:$token"],
+            ])->assertRedirect();
+
+        $story = Story::with('images')->firstOrFail();
+        $this->assertSame('Fallback Upload', $story->title);
+        $this->assertSame('public_uploads', $story->images->first()->disk);
+        $this->assertStringStartsWith('stories/'.$story->id.'/', $story->images->first()->path);
+    }
+
+    public function test_form_uses_relative_upload_url(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->get(route('stories.create'))
+            ->assertOk()
+            ->assertSee('action="/dashboard/stories"', false)
+            ->assertSee('const uploadUrl="\/dashboard\/uploads"', false)
+            ->assertDontSee('action="http://localhost/dashboard/stories"', false);
+    }
+
     public function test_edit_form_shows_existing_story_image_preview(): void
     {
         Storage::fake('public_uploads');

@@ -119,10 +119,10 @@ class StoryController extends Controller
                 continue;
             }
             $token = str_starts_with($item, 'new:') ? substr($item, 4) : '';
-            if (! isset($uploads[$token])) {
+            $source = $uploads[$token] ?? $this->findTemporaryUpload($token);
+            if (! $source) {
                 throw ValidationException::withMessages(['image_order' => 'Upload baru tidak valid atau bukan milik sesi ini.']);
             }
-            $source = $uploads[$token];
             $target = 'stories/'.$story->id.'/'.basename($source);
             Storage::disk(self::UPLOAD_DISK)->move($source, $target);
             $story->images()->create([
@@ -141,5 +141,20 @@ class StoryController extends Controller
         }
         $story->images()->where('position', '>=', 100000)->delete();
         $request->session()->put('story_uploads', $uploads);
+    }
+
+    private function findTemporaryUpload(string $token): ?string
+    {
+        if (! Str::isUuid($token)) {
+            return null;
+        }
+
+        foreach (Storage::disk(self::UPLOAD_DISK)->allFiles('story-temp') as $path) {
+            if (pathinfo($path, PATHINFO_FILENAME) === $token) {
+                return $path;
+            }
+        }
+
+        return null;
     }
 }
