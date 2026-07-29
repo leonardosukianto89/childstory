@@ -39,7 +39,7 @@ class _StoryAppState extends State<StoryApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Cerita Anak',
+    title: 'Child Story',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(

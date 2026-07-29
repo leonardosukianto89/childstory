@@ -13,7 +13,10 @@ void main() {
   runApp(
     StoryApp(
       repository: StoryRepository(
-        api: StoryApiClient(baseUrl: AppConfig.apiBaseUrl),
+        api: StoryApiClient(
+          baseUrl: AppConfig.apiBaseUrl,
+          mediaBaseUrl: AppConfig.mediaBaseUrl,
+        ),
         local: local,
       ),
       downloadManager: StoryDownloadManager(local: local),

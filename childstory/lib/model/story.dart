@@ -32,6 +32,7 @@ class StoryImage {
 class Story {
   Story({
     required this.id,
+    required this.slug,
     required this.title,
     required this.coverUrl,
     required this.version,
@@ -41,6 +42,7 @@ class Story {
   }) : images = [...images]..sort((a, b) => a.order.compareTo(b.order));
 
   final int id;
+  final String slug;
   final String title;
   final String coverUrl;
   final String version;
@@ -50,6 +52,7 @@ class Story {
 
   factory Story.fromJson(Map<String, dynamic> json) => Story(
     id: _asInt(json['id']),
+    slug: (json['slug'] ?? '').toString(),
     title: (json['title'] ?? json['judul'] ?? '').toString(),
     coverUrl: (json['cover_url'] ?? json['cover'] ?? json['cover_image'] ?? '')
         .toString(),
@@ -64,6 +67,7 @@ class Story {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    'slug': slug,
     'title': title,
     'cover_url': coverUrl,
     'version': version,
@@ -74,6 +78,7 @@ class Story {
 
   Story copyWith({List<StoryImage>? images, bool? isOffline}) => Story(
     id: id,
+    slug: slug,
     title: title,
     coverUrl: coverUrl,
     version: version,

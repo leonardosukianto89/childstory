@@ -61,6 +61,11 @@ class PublicStoryApiTest extends TestCase
             ->assertJsonPath('data.images.1.position', 2)
             ->assertJsonPath('data.cover_url', asset('covers/a.jpg'))
             ->assertJsonPath('data.images.0.url', asset('first.jpg'));
+
+        $this->getJson("/api/stories/{$story->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $story->id)
+            ->assertJsonPath('data.images.0.url', asset('first.jpg'));
     }
 
     public function test_draft_detail_is_not_found(): void

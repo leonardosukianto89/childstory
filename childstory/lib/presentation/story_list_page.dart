@@ -104,7 +104,7 @@ class _Header extends StatelessWidget {
             Icon(Icons.auto_stories_rounded, color: scheme.onPrimary, size: 34),
             const SizedBox(height: 18),
             Text(
-              'Cerita Anak',
+              'Child Story',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: scheme.onPrimary,
                 fontWeight: FontWeight.w900,

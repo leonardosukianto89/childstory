@@ -22,7 +22,11 @@ class PublicStoryController extends Controller
     public function show(string $story): StoryResource
     {
         $model = Story::published()
-            ->where('slug', $story)
+            ->when(
+                ctype_digit($story),
+                fn ($query) => $query->whereKey((int) $story),
+                fn ($query) => $query->where('slug', $story),
+            )
             ->with('images')
             ->firstOrFail();
 

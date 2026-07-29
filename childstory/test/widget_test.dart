@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 Story story({List<StoryImage>? images}) => Story(
   id: 1,
+  slug: 'kancil',
   title: 'Kancil',
   coverUrl: '',
   version: '2',
@@ -25,6 +26,7 @@ void main() {
     final parsed = Story.fromJson({
       'id': 9,
       'judul': 'Pelangi',
+      'slug': 'pelangi',
       'cover': 'cover.jpg',
       'version': 3,
       'updated_at': '2026-01-01T00:00:00Z',
@@ -33,6 +35,7 @@ void main() {
         {'id': 1, 'image_url': 'a.jpg', 'position': 1},
       ],
     });
+    expect(parsed.slug, 'pelangi');
     expect(parsed.title, 'Pelangi');
     expect(parsed.images.map((image) => image.id), [1, 2]);
   });

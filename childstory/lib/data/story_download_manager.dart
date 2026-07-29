@@ -34,12 +34,23 @@ class StoryDownloadManager {
     try {
       for (var i = 0; i < story.images.length; i++) {
         final image = story.images[i];
+        if (image.url.isEmpty) {
+          throw const DownloadException('URL gambar cerita tidak tersedia.');
+        }
         final extension = path.extension(Uri.parse(image.url).path);
         final finalFile = File(
           '${directory.path}${Platform.pathSeparator}${image.order}_${image.id}${extension.isEmpty ? '.img' : extension}',
         );
         final partial = File('${finalFile.path}.part');
-        await _dio.download(image.url, partial.path);
+        await _dio.download(
+          image.url,
+          partial.path,
+          options: Options(
+            followRedirects: true,
+            validateStatus: (status) =>
+                status != null && status >= 200 && status < 300,
+          ),
+        );
         if (!await partial.exists() || await partial.length() == 0) {
           throw const DownloadException('Berkas unduhan kosong.');
         }
@@ -58,8 +69,13 @@ class StoryDownloadManager {
       throw const DownloadException(
         'Ruang penyimpanan tidak cukup atau tidak dapat ditulis.',
       );
-    } on DioException catch (_) {
+    } on DioException catch (error) {
       await _local.delete(story.id);
+      if (error.response?.statusCode == 404) {
+        throw const DownloadException(
+          'Gambar cerita tidak ditemukan di server.',
+        );
+      }
       throw const DownloadException('Jaringan terputus saat mengunduh.');
     } catch (_) {
       await _local.delete(story.id);

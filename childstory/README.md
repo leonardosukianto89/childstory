@@ -18,7 +18,9 @@ Salin `.env.example` untuk referensi konfigurasi tanpa secret. Nilai runtime
 diberikan melalui Dart define:
 
 ```bash
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+flutter run \
+  --dart-define=API_BASE_URL=https://childstory.epicstorypedia.com/api \
+  --dart-define=MEDIA_BASE_URL=https://childstory.epicstorypedia.com
 ```
 
 Kode membacanya dengan:
@@ -26,20 +28,28 @@ Kode membacanya dengan:
 ```dart
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://10.0.2.2:8000/api',
+  defaultValue: 'https://childstory.epicstorypedia.com/api',
+);
+const mediaBaseUrl = String.fromEnvironment(
+  'MEDIA_BASE_URL',
+  defaultValue: 'https://childstory.epicstorypedia.com',
 );
 ```
 
-Gunakan `10.0.2.2` untuk Android Emulator, `127.0.0.1` untuk iOS Simulator,
-atau IP LAN komputer untuk perangkat fisik. Konfigurasi ini bukan tempat untuk
-menyimpan secret karena nilai Dart define dapat diekstrak dari aplikasi.
+`MEDIA_BASE_URL` dipakai untuk melengkapi URL gambar Laravel yang relatif,
+misalnya `/stories/1/page.jpg`. Untuk development lokal, gunakan `10.0.2.2`
+untuk Android Emulator, `127.0.0.1` untuk iOS Simulator, atau IP LAN komputer
+untuk perangkat fisik. Konfigurasi ini bukan tempat untuk menyimpan secret
+karena nilai Dart define dapat diekstrak dari aplikasi.
 
 ## Menjalankan
 
 ```bash
 flutter pub get
 flutter devices
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+flutter run \
+  --dart-define=API_BASE_URL=https://childstory.epicstorypedia.com/api \
+  --dart-define=MEDIA_BASE_URL=https://childstory.epicstorypedia.com
 ```
 
 ## Format, lint, test, dan build
