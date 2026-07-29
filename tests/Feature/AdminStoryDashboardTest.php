@@ -71,4 +71,22 @@ class AdminStoryDashboardTest extends TestCase
             'image_order' => ["old:$foreign->id"],
         ])->assertSessionHasErrors('image_order');
     }
+
+    public function test_edit_form_shows_existing_story_image_preview(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $story = Story::create(['title' => 'Preview Story']);
+        $image = $story->images()->create([
+            'disk' => 'public',
+            'path' => 'stories/1/page.jpg',
+            'position' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('stories.edit', $story))
+            ->assertOk()
+            ->assertSee($image->url, false)
+            ->assertSee('Halaman tersimpan');
+    }
 }

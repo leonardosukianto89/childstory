@@ -32,4 +32,9 @@ class StoryImage extends Model
     {
         return $this->belongsTo(Story::class);
     }
+
+    public function getUrlAttribute(): string
+    {
+        return Storage::disk($this->disk)->url($this->path);
+    }
 }

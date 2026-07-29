@@ -72,4 +72,10 @@ class Story extends Model
             ->where('published_at', '<=', now());
     }
 
+    public function getCoverUrlAttribute(): ?string
+    {
+        return $this->cover_path
+            ? Storage::disk($this->cover_disk)->url($this->cover_path)
+            : null;
+    }
 }

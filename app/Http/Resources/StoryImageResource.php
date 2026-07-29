@@ -4,7 +4,6 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 class StoryImageResource extends JsonResource
 {
@@ -12,7 +11,7 @@ class StoryImageResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'url' => Storage::disk($this->disk)->url($this->path),
+            'url' => $this->url,
             'position' => $this->position,
             'size' => $this->size,
             'mime_type' => $this->mime_type,

@@ -16,7 +16,9 @@ class StoryController extends Controller
 {
     public function index(): View
     {
-        return view('dashboard', ['stories' => Story::withCount('images')->latest()->paginate(12)]);
+        return view('dashboard', [
+            'stories' => Story::with('images')->withCount('images')->latest()->paginate(12),
+        ]);
     }
 
     public function create(): View
