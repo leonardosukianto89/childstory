@@ -26,7 +26,7 @@
             <p>StoryChild membantu admin menata cerita, mengurutkan halaman gambar, mengatur publikasi, dan menyiapkan konten agar bisa dibaca nyaman dari aplikasi mobile.</p>
             <div class="actions">
                 <a class="btn primary" href="{{ route('login') }}">Masuk Dashboard</a>
-                <a class="btn secondary" href="{{ url('/api/stories') }}">Lihat API Cerita</a>
+                <a class="btn secondary" href="{{ route('public.stories.index') }}">Lihat Cerita</a>
             </div>
         </div>
 

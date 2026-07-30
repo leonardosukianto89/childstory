@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -5,31 +7,87 @@ import '../model/story.dart';
 import '../state/story_list_controller.dart';
 import 'story_reader_page.dart';
 
-class StoryListPage extends StatelessWidget {
+enum _StorySort { newest, oldest, titleAsc, titleDesc }
+
+class StoryListPage extends StatefulWidget {
   const StoryListPage({super.key, required this.controller});
   final StoryListController controller;
 
   @override
+  State<StoryListPage> createState() => _StoryListPageState();
+}
+
+class _StoryListPageState extends State<StoryListPage> {
+  static const _pageSize = 10;
+  final _search = TextEditingController();
+  _StorySort _sort = _StorySort.newest;
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _setSearch(String value) => setState(() => _page = 0);
+
+  void _setSort(_StorySort? value) {
+    if (value == null) return;
+    setState(() {
+      _sort = value;
+      _page = 0;
+    });
+  }
+
+  List<Story> _visibleStories(List<Story> stories) {
+    final query = _search.text.trim().toLowerCase();
+    final result = stories
+        .where(
+          (story) => query.isEmpty || story.title.toLowerCase().contains(query),
+        )
+        .toList();
+    result.sort((a, b) {
+      switch (_sort) {
+        case _StorySort.titleAsc:
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        case _StorySort.titleDesc:
+          return b.title.toLowerCase().compareTo(a.title.toLowerCase());
+        case _StorySort.oldest:
+          return _storyDate(a).compareTo(_storyDate(b));
+        case _StorySort.newest:
+          return _storyDate(b).compareTo(_storyDate(a));
+      }
+    });
+    return result;
+  }
+
+  DateTime _storyDate(Story story) =>
+      story.publishedAt ??
+      story.createdAt ??
+      story.updatedAt ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     body: ListenableBuilder(
-      listenable: controller,
+      listenable: widget.controller,
       builder: (context, _) {
-        if (controller.status == StoryListStatus.loading) {
+        if (widget.controller.status == StoryListStatus.loading) {
           return const _LoadingView();
         }
-        if (controller.status == StoryListStatus.error) {
+        if (widget.controller.status == StoryListStatus.error) {
           return _StateView(
             icon: Icons.cloud_off_rounded,
             title: 'Cerita gagal dimuat',
             message: 'Periksa koneksi internet, lalu coba lagi.',
             action: FilledButton.icon(
-              onPressed: controller.load,
+              onPressed: widget.controller.load,
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Coba lagi'),
             ),
           );
         }
-        if (controller.stories.isEmpty) {
+        if (widget.controller.stories.isEmpty) {
           return const _StateView(
             icon: Icons.menu_book_rounded,
             title: 'Rak cerita masih kosong',
@@ -37,34 +95,187 @@ class StoryListPage extends StatelessWidget {
           );
         }
 
-        final offlineCount = controller.stories
+        final offlineCount = widget.controller.stories
             .where((story) => story.isOffline)
             .length;
+        final visibleStories = _visibleStories(widget.controller.stories);
+        final pageCount = (visibleStories.length / _pageSize).ceil().clamp(
+          1,
+          9999,
+        );
+        if (_page >= pageCount) _page = pageCount - 1;
+        final pageStories = visibleStories
+            .skip(_page * _pageSize)
+            .take(_pageSize)
+            .toList();
+
         return RefreshIndicator(
-          onRefresh: controller.load,
+          onRefresh: widget.controller.load,
           child: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                 child: _Header(
-                  totalStories: controller.stories.length,
+                  totalStories: widget.controller.stories.length,
                   offlineStories: offlineCount,
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                sliver: SliverList.separated(
-                  itemCount: controller.stories.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) => _StoryCard(
-                    story: controller.stories[index],
-                    controller: controller,
-                  ),
+              SliverToBoxAdapter(
+                child: _StoryToolbar(
+                  search: _search,
+                  sort: _sort,
+                  onSearchChanged: _setSearch,
+                  onSortChanged: _setSort,
                 ),
               ),
+              if (visibleStories.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _StateView(
+                    icon: Icons.search_off_rounded,
+                    title: 'Cerita tidak ditemukan',
+                    message: 'Coba kata kunci lain atau ubah urutan daftar.',
+                  ),
+                )
+              else ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  sliver: SliverList.separated(
+                    itemCount: pageStories.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) => _StoryCard(
+                      story: pageStories[index],
+                      controller: widget.controller,
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: _PaginationBar(
+                    page: _page,
+                    pageCount: pageCount,
+                    total: visibleStories.length,
+                    onPrevious: _page == 0
+                        ? null
+                        : () => setState(() => _page--),
+                    onNext: _page >= pageCount - 1
+                        ? null
+                        : () => setState(() => _page++),
+                  ),
+                ),
+              ],
             ],
           ),
         );
       },
+    ),
+  );
+}
+
+class _StoryToolbar extends StatelessWidget {
+  const _StoryToolbar({
+    required this.search,
+    required this.sort,
+    required this.onSearchChanged,
+    required this.onSortChanged,
+  });
+
+  final TextEditingController search;
+  final _StorySort sort;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<_StorySort?> onSortChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+    child: Column(
+      children: [
+        TextField(
+          controller: search,
+          onChanged: onSearchChanged,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Cari cerita',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Bersihkan pencarian',
+                    onPressed: () {
+                      search.clear();
+                      onSearchChanged('');
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<_StorySort>(
+          initialValue: sort,
+          onChanged: onSortChanged,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.sort_rounded),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: _StorySort.newest,
+              child: Text('Terbaru diupload/dipublish'),
+            ),
+            DropdownMenuItem(
+              value: _StorySort.oldest,
+              child: Text('Terlama diupload/dipublish'),
+            ),
+            DropdownMenuItem(value: _StorySort.titleAsc, child: Text('A-Z')),
+            DropdownMenuItem(value: _StorySort.titleDesc, child: Text('Z-A')),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.page,
+    required this.pageCount,
+    required this.total,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final int pageCount;
+  final int total;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    child: Row(
+      children: [
+        IconButton.filledTonal(
+          tooltip: 'Halaman sebelumnya',
+          onPressed: onPrevious,
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Expanded(
+          child: Text(
+            'Halaman ${page + 1} / $pageCount - $total cerita',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Halaman berikutnya',
+          onPressed: onNext,
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ],
     ),
   );
 }
@@ -318,37 +529,47 @@ class _CoverImage extends StatelessWidget {
   final Story story;
 
   @override
-  Widget build(BuildContext context) => Hero(
-    tag: 'story-cover-${story.id}',
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: 104,
-        height: 128,
-        child: story.coverUrl.isEmpty
-            ? const ColoredBox(
-                color: Color(0xffffeadb),
-                child: Icon(
-                  Icons.auto_stories_rounded,
-                  color: Color(0xffff7f50),
-                  size: 34,
-                ),
-              )
-            : CachedNetworkImage(
-                imageUrl: story.coverUrl,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => const ColoredBox(
+  Widget build(BuildContext context) {
+    final firstImage = story.images.isNotEmpty ? story.images.first : null;
+    final localCoverPath = firstImage?.localPath;
+    final coverUrl = story.coverUrl.isNotEmpty
+        ? story.coverUrl
+        : firstImage?.url ?? '';
+
+    return Hero(
+      tag: 'story-cover-${story.id}',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 104,
+          height: 128,
+          child: localCoverPath != null
+              ? Image.file(File(localCoverPath), fit: BoxFit.cover)
+              : coverUrl.isEmpty
+              ? const ColoredBox(
                   color: Color(0xffffeadb),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Icon(
+                    Icons.auto_stories_rounded,
+                    color: Color(0xffff7f50),
+                    size: 34,
+                  ),
+                )
+              : CachedNetworkImage(
+                  imageUrl: coverUrl,
+                  fit: BoxFit.cover,
+                  placeholder: (_, __) => const ColoredBox(
+                    color: Color(0xffffeadb),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  errorWidget: (_, __, ___) => const ColoredBox(
+                    color: Color(0xffffeadb),
+                    child: Icon(Icons.broken_image_rounded),
+                  ),
                 ),
-                errorWidget: (_, __, ___) => const ColoredBox(
-                  color: Color(0xffffeadb),
-                  child: Icon(Icons.broken_image_rounded),
-                ),
-              ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _OfflineBadge extends StatelessWidget {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PublicStoryPageController;
 use App\Http\Controllers\StoryController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,8 @@ Route::get('/', function () {
 
     return view('welcome');
 });
+Route::get('/stories', [PublicStoryPageController::class, 'index'])->name('public.stories.index');
+Route::get('/stories/{story}', [PublicStoryPageController::class, 'show'])->name('public.stories.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');

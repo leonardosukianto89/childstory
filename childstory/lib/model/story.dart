@@ -36,6 +36,8 @@ class Story {
     required this.title,
     required this.coverUrl,
     required this.version,
+    required this.createdAt,
+    required this.publishedAt,
     required this.updatedAt,
     required List<StoryImage> images,
     this.isOffline = false,
@@ -46,6 +48,8 @@ class Story {
   final String title;
   final String coverUrl;
   final String version;
+  final DateTime? createdAt;
+  final DateTime? publishedAt;
   final DateTime? updatedAt;
   final List<StoryImage> images;
   final bool isOffline;
@@ -57,6 +61,8 @@ class Story {
     coverUrl: (json['cover_url'] ?? json['cover'] ?? json['cover_image'] ?? '')
         .toString(),
     version: (json['version'] ?? '').toString(),
+    createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
+    publishedAt: DateTime.tryParse((json['published_at'] ?? '').toString()),
     updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()),
     images: ((json['images'] ?? json['story_images'] ?? const []) as List)
         .whereType<Map>()
@@ -71,6 +77,8 @@ class Story {
     'title': title,
     'cover_url': coverUrl,
     'version': version,
+    'created_at': createdAt?.toIso8601String(),
+    'published_at': publishedAt?.toIso8601String(),
     'updated_at': updatedAt?.toIso8601String(),
     'images': images.map((image) => image.toJson()).toList(),
     'is_offline': isOffline,
@@ -82,6 +90,8 @@ class Story {
     title: title,
     coverUrl: coverUrl,
     version: version,
+    createdAt: createdAt,
+    publishedAt: publishedAt,
     updatedAt: updatedAt,
     images: images ?? this.images,
     isOffline: isOffline ?? this.isOffline,

@@ -12,6 +12,8 @@ Story story({List<StoryImage>? images}) => Story(
   title: 'Kancil',
   coverUrl: '',
   version: '2',
+  createdAt: DateTime.utc(2026),
+  publishedAt: DateTime.utc(2026),
   updatedAt: DateTime.utc(2026),
   images:
       images ??

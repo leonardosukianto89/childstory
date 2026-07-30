@@ -33,6 +33,29 @@ class PublicStoryApiTest extends TestCase
             ->assertJsonPath('meta.per_page', 50);
     }
 
+    public function test_list_uses_first_story_image_as_cover_when_cover_is_missing(): void
+    {
+        $story = Story::query()->create([
+            'title' => 'With Image',
+            'slug' => 'with-image',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        foreach ([2 => 'second.jpg', 1 => 'first.jpg'] as $position => $path) {
+            $story->images()->create([
+                'disk' => 'public_uploads',
+                'path' => $path,
+                'position' => $position,
+            ]);
+        }
+
+        $this->getJson('/api/stories')
+            ->assertOk()
+            ->assertJsonPath('data.0.cover_url', asset('first.jpg'))
+            ->assertJsonMissingPath('data.0.images');
+    }
+
     public function test_detail_returns_ordered_images_and_media_urls(): void
     {
         Storage::fake('public');

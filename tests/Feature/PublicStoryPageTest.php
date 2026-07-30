@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Story;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PublicStoryPageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_story_list_supports_search_and_links_to_reader(): void
+    {
+        $story = Story::query()->create([
+            'title' => 'Kancil Bijak',
+            'slug' => 'kancil-bijak',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+        $story->images()->create([
+            'disk' => 'public_uploads',
+            'path' => 'stories/1/page-one.jpg',
+            'position' => 1,
+        ]);
+        Story::query()->create([
+            'title' => 'Cerita Tersembunyi',
+            'slug' => 'cerita-tersembunyi',
+            'is_published' => false,
+        ]);
+
+        $this->get('/stories?search=kancil&sort=title_asc')
+            ->assertOk()
+            ->assertSee('Kancil Bijak')
+            ->assertDontSee('Cerita Tersembunyi')
+            ->assertSee(route('public.stories.show', 'kancil-bijak'), false);
+    }
+
+    public function test_public_story_reader_shows_swipe_pages(): void
+    {
+        $story = Story::query()->create([
+            'title' => 'Reader Story',
+            'slug' => 'reader-story',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+        $story->images()->create([
+            'disk' => 'public_uploads',
+            'path' => 'stories/1/page-one.jpg',
+            'position' => 1,
+        ]);
+
+        $this->get('/stories/reader-story')
+            ->assertOk()
+            ->assertSee('Geser kiri/kanan')
+            ->assertSee('stories/1/page-one.jpg');
+    }
+
+    public function test_login_page_uses_child_story_layout(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Login Admin')
+            ->assertSee('Masuk Dashboard')
+            ->assertSee('Lihat cerita publik');
+    }
+}

@@ -17,12 +17,15 @@ class StoryRepository {
     final byId = {for (final story in localStories) story.id: story};
     try {
       final remote = await _api.getStories();
-      return remote.map((story) {
-        final saved = byId[story.id];
-        return story.copyWith(
-          isOffline: saved != null && saved.sameRevision(story),
-        );
-      }).toList();
+      return Future.wait(
+        remote.map((story) async {
+          final saved = byId[story.id];
+          if (saved != null && saved.sameRevision(story)) {
+            return saved.copyWith(isOffline: true);
+          }
+          return _withPreviewImage(story);
+        }),
+      );
     } catch (_) {
       if (localStories.isNotEmpty) return localStories;
       rethrow;
@@ -41,6 +44,16 @@ class StoryRepository {
     } catch (_) {
       if (local != null && await _local.filesAreValid(local)) return local;
       rethrow;
+    }
+  }
+
+  Future<Story> _withPreviewImage(Story story) async {
+    if (story.coverUrl.isNotEmpty || story.images.isNotEmpty) return story;
+    try {
+      final detail = await _api.getStory(story.id);
+      return story.copyWith(images: detail.images);
+    } catch (_) {
+      return story;
     }
   }
 }

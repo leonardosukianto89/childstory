@@ -15,7 +15,10 @@ class PublicStoryController extends Controller
         $perPage = min(max($request->integer('per_page', 15), 1), 50);
 
         return StoryResource::collection(
-            Story::published()->latest('published_at')->paginate($perPage)
+            Story::published()
+                ->with('firstImage')
+                ->latest('published_at')
+                ->paginate($perPage)
         );
     }
 

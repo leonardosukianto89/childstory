@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -63,6 +64,11 @@ class Story extends Model
     public function images(): HasMany
     {
         return $this->hasMany(StoryImage::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function firstImage(): HasOne
+    {
+        return $this->hasOne(StoryImage::class)->orderBy('position')->orderBy('id');
     }
 
     public function scopePublished(Builder $query): Builder
