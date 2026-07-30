@@ -23,8 +23,10 @@ Route::get('/', function () {
 
     return view('welcome');
 });
-Route::get('/stories', [PublicStoryPageController::class, 'index'])->name('public.stories.index');
-Route::get('/stories/{story}', [PublicStoryPageController::class, 'show'])->name('public.stories.show');
+Route::get('/story-list', [PublicStoryPageController::class, 'index'])->name('public.stories.index');
+Route::get('/story-list/{story}', [PublicStoryPageController::class, 'show'])->name('public.stories.show');
+Route::get('/stories', [PublicStoryPageController::class, 'index'])->name('public.stories.index.legacy');
+Route::get('/stories/{story}', [PublicStoryPageController::class, 'show'])->name('public.stories.show.legacy');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');

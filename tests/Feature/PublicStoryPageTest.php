@@ -29,7 +29,7 @@ class PublicStoryPageTest extends TestCase
             'is_published' => false,
         ]);
 
-        $this->get('/stories?search=kancil&sort=title_asc')
+        $this->get(route('public.stories.index', ['search' => 'kancil', 'sort' => 'title_asc']))
             ->assertOk()
             ->assertSee('Kancil Bijak')
             ->assertDontSee('Cerita Tersembunyi')
@@ -50,10 +50,24 @@ class PublicStoryPageTest extends TestCase
             'position' => 1,
         ]);
 
-        $this->get('/stories/reader-story')
+        $this->get(route('public.stories.show', 'reader-story'))
             ->assertOk()
             ->assertSee('Geser kiri/kanan')
             ->assertSee('stories/1/page-one.jpg');
+    }
+
+    public function test_legacy_public_story_list_route_still_works_when_document_root_is_public(): void
+    {
+        Story::query()->create([
+            'title' => 'Legacy Story',
+            'slug' => 'legacy-story',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        $this->get('/stories')
+            ->assertOk()
+            ->assertSee('Legacy Story');
     }
 
     public function test_login_page_uses_child_story_layout(): void
