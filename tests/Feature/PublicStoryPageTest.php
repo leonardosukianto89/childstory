@@ -52,7 +52,9 @@ class PublicStoryPageTest extends TestCase
 
         $this->get(route('public.stories.show', 'reader-story'))
             ->assertOk()
-            ->assertSee('Geser kiri/kanan')
+            ->assertSee('Gunakan Prev/Next')
+            ->assertSee('id="prevPage"', false)
+            ->assertSee('id="nextPage"', false)
             ->assertSee('stories/1/page-one.jpg');
     }
 
