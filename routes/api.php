@@ -20,4 +20,5 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 Route::get('/stories', [PublicStoryController::class, 'index']);
+Route::get('/stories/count', [PublicStoryController::class, 'count']);
 Route::get('/stories/{story}', [PublicStoryController::class, 'show']);

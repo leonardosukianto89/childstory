@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,8 +7,6 @@ import 'package:flutter/material.dart';
 import '../model/story.dart';
 import '../state/story_list_controller.dart';
 import 'story_reader_page.dart';
-
-enum _StorySort { newest, oldest, titleAsc, titleDesc }
 
 class StoryListPage extends StatefulWidget {
   const StoryListPage({super.key, required this.controller});
@@ -18,64 +17,72 @@ class StoryListPage extends StatefulWidget {
 }
 
 class _StoryListPageState extends State<StoryListPage> {
-  static const _pageSize = 10;
   final _search = TextEditingController();
-  _StorySort _sort = _StorySort.newest;
-  int _page = 0;
+  final _scroll = ScrollController();
+  Timer? _searchDebounce;
+  bool _loadMoreScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = widget.controller.search;
+    _scroll.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.dispose();
     _search.dispose();
     super.dispose();
   }
 
-  void _setSearch(String value) => setState(() => _page = 0);
+  void _onScroll() {
+    if (!_scroll.hasClients || _loadMoreScheduled) return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions ||
+        position.maxScrollExtent - position.pixels > 320) {
+      return;
+    }
+    _loadMoreScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadMoreScheduled = false;
+      if (mounted) unawaited(widget.controller.loadMore());
+    });
+  }
 
-  void _setSort(_StorySort? value) {
+  void _setSearch(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 350),
+      () => widget.controller.updateQuery(search: value),
+    );
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _search.clear();
+    setState(() {});
+    unawaited(widget.controller.updateQuery(search: ''));
+  }
+
+  void _setSort(StorySort? value) {
     if (value == null) return;
-    setState(() {
-      _sort = value;
-      _page = 0;
-    });
+    unawaited(widget.controller.updateQuery(sort: value));
   }
-
-  List<Story> _visibleStories(List<Story> stories) {
-    final query = _search.text.trim().toLowerCase();
-    final result = stories
-        .where(
-          (story) => query.isEmpty || story.title.toLowerCase().contains(query),
-        )
-        .toList();
-    result.sort((a, b) {
-      switch (_sort) {
-        case _StorySort.titleAsc:
-          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-        case _StorySort.titleDesc:
-          return b.title.toLowerCase().compareTo(a.title.toLowerCase());
-        case _StorySort.oldest:
-          return _storyDate(a).compareTo(_storyDate(b));
-        case _StorySort.newest:
-          return _storyDate(b).compareTo(_storyDate(a));
-      }
-    });
-    return result;
-  }
-
-  DateTime _storyDate(Story story) =>
-      story.publishedAt ??
-      story.createdAt ??
-      story.updatedAt ??
-      DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        if (widget.controller.status == StoryListStatus.loading) {
+        if (widget.controller.status == StoryListStatus.loading &&
+            widget.controller.stories.isEmpty) {
           return const _LoadingView();
         }
-        if (widget.controller.status == StoryListStatus.error) {
+        if (widget.controller.status == StoryListStatus.error &&
+            widget.controller.stories.isEmpty) {
           return _StateView(
             icon: Icons.cloud_off_rounded,
             title: 'Cerita gagal dimuat',
@@ -87,81 +94,65 @@ class _StoryListPageState extends State<StoryListPage> {
             ),
           );
         }
-        if (widget.controller.stories.isEmpty) {
-          return const _StateView(
-            icon: Icons.menu_book_rounded,
-            title: 'Rak cerita masih kosong',
-            message: 'Cerita yang tersedia akan muncul di sini.',
-          );
-        }
-
-        final offlineCount = widget.controller.stories
-            .where((story) => story.isOffline)
-            .length;
-        final visibleStories = _visibleStories(widget.controller.stories);
-        final pageCount = (visibleStories.length / _pageSize).ceil().clamp(
-          1,
-          9999,
-        );
-        if (_page >= pageCount) _page = pageCount - 1;
-        final pageStories = visibleStories
-            .skip(_page * _pageSize)
-            .take(_pageSize)
-            .toList();
-
         return RefreshIndicator(
           onRefresh: widget.controller.load,
           child: CustomScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(
                 child: _Header(
-                  totalStories: widget.controller.stories.length,
-                  offlineStories: offlineCount,
+                  totalStories: widget.controller.totalStories,
+                  offlineStories: widget.controller.offlineStories,
                 ),
               ),
               SliverToBoxAdapter(
                 child: _StoryToolbar(
                   search: _search,
-                  sort: _sort,
+                  sort: widget.controller.sort,
                   onSearchChanged: _setSearch,
+                  onClearSearch: _clearSearch,
                   onSortChanged: _setSort,
                 ),
               ),
-              if (visibleStories.isEmpty)
-                const SliverFillRemaining(
+              if (widget.controller.usingOfflineData)
+                const SliverToBoxAdapter(child: _OfflineNotice()),
+              if (widget.controller.stories.isEmpty)
+                SliverFillRemaining(
                   hasScrollBody: false,
                   child: _StateView(
-                    icon: Icons.search_off_rounded,
-                    title: 'Cerita tidak ditemukan',
-                    message: 'Coba kata kunci lain atau ubah urutan daftar.',
+                    icon: widget.controller.search.isEmpty
+                        ? Icons.menu_book_rounded
+                        : Icons.search_off_rounded,
+                    title: widget.controller.search.isEmpty
+                        ? 'Rak cerita masih kosong'
+                        : 'Cerita tidak ditemukan',
+                    message: widget.controller.search.isEmpty
+                        ? 'Cerita yang tersedia akan muncul di sini.'
+                        : 'Coba kata kunci lain atau ubah urutan daftar.',
                   ),
                 )
-              else ...[
+              else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   sliver: SliverList.separated(
-                    itemCount: pageStories.length,
+                    itemCount: widget.controller.stories.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) => _StoryCard(
-                      story: pageStories[index],
+                      story: widget.controller.stories[index],
                       controller: widget.controller,
                     ),
                   ),
                 ),
+              if (widget.controller.isLoadingMore)
+                SliverToBoxAdapter(child: _LoadMoreIndicator()),
+              if (widget.controller.loadMoreError != null)
                 SliverToBoxAdapter(
-                  child: _PaginationBar(
-                    page: _page,
-                    pageCount: pageCount,
-                    total: visibleStories.length,
-                    onPrevious: _page == 0
-                        ? null
-                        : () => setState(() => _page--),
-                    onNext: _page >= pageCount - 1
-                        ? null
-                        : () => setState(() => _page++),
+                  child: _LoadMoreError(
+                    message: widget.controller.loadMoreError!,
+                    onRetry: widget.controller.retryLoadMore,
                   ),
                 ),
-              ],
             ],
           ),
         );
@@ -175,13 +166,15 @@ class _StoryToolbar extends StatelessWidget {
     required this.search,
     required this.sort,
     required this.onSearchChanged,
+    required this.onClearSearch,
     required this.onSortChanged,
   });
 
   final TextEditingController search;
-  final _StorySort sort;
+  final StorySort sort;
   final ValueChanged<String> onSearchChanged;
-  final ValueChanged<_StorySort?> onSortChanged;
+  final VoidCallback onClearSearch;
+  final ValueChanged<StorySort?> onSortChanged;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -199,10 +192,7 @@ class _StoryToolbar extends StatelessWidget {
                 ? null
                 : IconButton(
                     tooltip: 'Bersihkan pencarian',
-                    onPressed: () {
-                      search.clear();
-                      onSearchChanged('');
-                    },
+                    onPressed: onClearSearch,
                     icon: const Icon(Icons.close_rounded),
                   ),
             filled: true,
@@ -211,7 +201,8 @@ class _StoryToolbar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        DropdownButtonFormField<_StorySort>(
+        DropdownButtonFormField<StorySort>(
+          key: ValueKey(sort),
           initialValue: sort,
           onChanged: onSortChanged,
           decoration: InputDecoration(
@@ -222,15 +213,19 @@ class _StoryToolbar extends StatelessWidget {
           ),
           items: const [
             DropdownMenuItem(
-              value: _StorySort.newest,
+              value: StorySort.newest,
               child: Text('Terbaru diupload/dipublish'),
             ),
             DropdownMenuItem(
-              value: _StorySort.oldest,
+              value: StorySort.oldest,
               child: Text('Terlama diupload/dipublish'),
             ),
-            DropdownMenuItem(value: _StorySort.titleAsc, child: Text('A-Z')),
-            DropdownMenuItem(value: _StorySort.titleDesc, child: Text('Z-A')),
+            DropdownMenuItem(value: StorySort.titleAsc, child: Text('A-Z')),
+            DropdownMenuItem(value: StorySort.titleDesc, child: Text('Z-A')),
+            DropdownMenuItem(
+              value: StorySort.offline,
+              child: Text('Tersedia offline'),
+            ),
           ],
         ),
       ],
@@ -238,44 +233,72 @@ class _StoryToolbar extends StatelessWidget {
   );
 }
 
-class _PaginationBar extends StatelessWidget {
-  const _PaginationBar({
-    required this.page,
-    required this.pageCount,
-    required this.total,
-    required this.onPrevious,
-    required this.onNext,
-  });
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice();
 
-  final int page;
-  final int pageCount;
-  final int total;
-  final VoidCallback? onPrevious;
-  final VoidCallback? onNext;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: const Color(0xfffff0e4),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: const Color(0xffffcfaa)),
+    ),
+    child: const Row(
+      children: [
+        Icon(Icons.cloud_off_rounded, color: Color(0xffb54708)),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Sedang offline. Menampilkan cerita yang sudah didownload.',
+            style: TextStyle(
+              color: Color(0xff7c2d12),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LoadMoreIndicator extends StatelessWidget {
+  const _LoadMoreIndicator();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(16, 0, 16, 28),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+class _LoadMoreError extends StatelessWidget {
+  const _LoadMoreError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-    child: Row(
-      children: [
-        IconButton.filledTonal(
-          tooltip: 'Halaman sebelumnya',
-          onPressed: onPrevious,
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
-        Expanded(
-          child: Text(
-            'Halaman ${page + 1} / $pageCount - $total cerita',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelLarge,
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.wifi_off_rounded,
+            color: Theme.of(context).colorScheme.onErrorContainer,
           ),
-        ),
-        IconButton.filledTonal(
-          tooltip: 'Halaman berikutnya',
-          onPressed: onNext,
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(child: Text(message)),
+          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+        ],
+      ),
     ),
   );
 }

@@ -1,6 +1,7 @@
 import '../data/local_story_data_source.dart';
 import '../data/story_api_client.dart';
 import '../model/story.dart';
+import '../model/story_page.dart';
 
 class StoryRepository {
   StoryRepository({
@@ -12,24 +13,36 @@ class StoryRepository {
   final StoryApiClient _api;
   final LocalStoryDataSource _local;
 
-  Future<List<Story>> getStories() async {
-    final localStories = await _local.readAll();
-    final byId = {for (final story in localStories) story.id: story};
-    try {
-      final remote = await _api.getStories();
-      return Future.wait(
-        remote.map((story) async {
-          final saved = byId[story.id];
-          if (saved != null && saved.sameRevision(story)) {
-            return saved.copyWith(isOffline: true);
-          }
-          return _withPreviewImage(story);
-        }),
-      );
-    } catch (_) {
-      if (localStories.isNotEmpty) return localStories;
-      rethrow;
-    }
+  Future<List<Story>> getDownloadedStories() => _local.readAll();
+
+  Future<int> getStoryCount() => _api.getStoryCount();
+
+  Future<StoryPage> getStoriesPage({
+    required int page,
+    required int perPage,
+    required String search,
+    required String sort,
+    required Iterable<Story> downloadedStories,
+  }) async {
+    final downloadedById = {
+      for (final story in downloadedStories) story.id: story,
+    };
+    final remotePage = await _api.getStories(
+      page: page,
+      perPage: perPage,
+      search: search,
+      sort: sort,
+    );
+    final stories = await Future.wait(
+      remotePage.stories.map((story) async {
+        final saved = downloadedById[story.id];
+        if (saved != null && saved.sameRevision(story)) {
+          return saved.copyWith(isOffline: true);
+        }
+        return _withPreviewImage(story);
+      }),
+    );
+    return remotePage.copyWith(stories: stories);
   }
 
   Future<Story> getStory(Story summary) async {

@@ -27,6 +27,8 @@ class StoryImage {
 
   StoryImage copyWith({String? localPath}) =>
       StoryImage(id: id, url: url, order: order, localPath: localPath);
+
+  StoryImage withoutLocalPath() => StoryImage(id: id, url: url, order: order);
 }
 
 class Story {
@@ -95,6 +97,11 @@ class Story {
     updatedAt: updatedAt,
     images: images ?? this.images,
     isOffline: isOffline ?? this.isOffline,
+  );
+
+  Story withoutLocalFiles() => copyWith(
+    images: images.map((image) => image.withoutLocalPath()).toList(),
+    isOffline: false,
   );
 
   bool sameRevision(Story other) =>

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../model/story.dart';
+import '../model/story_page.dart';
 
 class StoryApiClient {
   StoryApiClient({
@@ -21,15 +22,53 @@ class StoryApiClient {
   final Dio _dio;
   final Uri _mediaBaseUri;
 
-  Future<List<Story>> getStories() async {
-    final response = await _dio.get('/stories');
+  Future<StoryPage> getStories({
+    int page = 1,
+    int perPage = 10,
+    String search = '',
+    String sort = 'newest',
+  }) async {
+    final response = await _dio.get(
+      '/stories',
+      queryParameters: {
+        'page': page,
+        'per_page': perPage,
+        'sort': sort,
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    );
     final body = response.data;
     final raw = body is Map ? (body['data'] ?? body['stories']) : body;
     if (raw is! List) throw const FormatException('Invalid story list');
-    return raw
+    final stories = raw
         .whereType<Map>()
         .map((item) => Story.fromJson(_withAbsoluteImageUrls(item)))
         .toList();
+    final meta = body is Map && body['meta'] is Map
+        ? Map<String, dynamic>.from(body['meta'] as Map)
+        : const <String, dynamic>{};
+    final currentPage = _asInt(meta['current_page'], fallback: page);
+    final lastPage = _asInt(meta['last_page'], fallback: currentPage);
+
+    return StoryPage(
+      stories: stories,
+      currentPage: currentPage,
+      lastPage: lastPage,
+      total: _asInt(meta['total'], fallback: stories.length),
+    );
+  }
+
+  Future<int> getStoryCount() async {
+    final response = await _dio.get('/stories/count');
+    final body = response.data;
+    final raw = body is Map && body['data'] is Map
+        ? (body['data'] as Map)['total']
+        : body is Map
+        ? body['total']
+        : null;
+    final total = _asInt(raw, fallback: -1);
+    if (total < 0) throw const FormatException('Invalid story count');
+    return total;
   }
 
   Future<Story> getStory(int id) async {
@@ -71,3 +110,6 @@ class StoryApiClient {
     return _mediaBaseUri.resolve(value).toString();
   }
 }
+
+int _asInt(Object? value, {required int fallback}) =>
+    value is int ? value : int.tryParse('$value') ?? fallback;
